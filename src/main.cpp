@@ -2,34 +2,64 @@
 #include <string>
 #include <vector>
 
+constexpr int REPL_EXIT = -1;
+constexpr int SUCCESS = 0;
+constexpr int NOT_FOUND = 127;
+
 class wolfShell {
 
 public:
-  static void run() {
+  void run() {
     while (true) {
       std::cout << "$ ";
       std::string input;
-      std::cin >> input;
-      run_command(input);
+      if (!std::getline(std::cin, input)) {
+        break;
+      }
+      int status = run_command(input);
+      if (status == REPL_EXIT) {
+        break;
+      }
     }
   }
 
 private:
-  static void run_command(std::string input) {
+  int run_command(const std::string &input) {
     std::vector<std::string> tokens;
     tokens = tokenize(input);
 
     if (tokens.empty()) {
-      return;
+      return SUCCESS;
     }
 
     std::string command = tokens[0];
     std::vector<std::string> args(tokens.begin() + 1, tokens.end());
 
+    if (command == "exit") {
+      return REPL_EXIT;
+    }
+
     std::cout << command << ": command not found" << "\n";
+    return NOT_FOUND;
   }
-  static std::vector<std::string> tokenize(std::string input) {
-    std::vector<std::string> tokens = {input};
+  std::vector<std::string> tokenize(const std::string &input) {
+    std::vector<std::string> tokens;
+    std::string token = "";
+
+    for (char c : input) {
+      if (c == ' ') {
+        if (!token.empty()) {
+          tokens.push_back(token);
+        }
+        token = "";
+      } else {
+        token += c;
+      }
+    }
+    if (!token.empty()) {
+      tokens.push_back(token);
+    }
+
     return tokens;
   }
 };
