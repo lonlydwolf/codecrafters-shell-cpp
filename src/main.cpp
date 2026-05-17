@@ -7,7 +7,7 @@ class wolfShell {
 public:
   static void run() {
     while (true) {
-      std::cout << "$";
+      std::cout << "$ ";
       std::string input;
       std::cin >> input;
       run_command(input);
