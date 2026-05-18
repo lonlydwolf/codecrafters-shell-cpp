@@ -8,6 +8,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 
@@ -191,13 +192,24 @@ private:
 
   int executable(const std::string &command,
                  const std::vector<std::string> &args) {
-    std::ostringstream full_command;
-    full_command << command;
-    for (size_t i = 0; i < args.size(); i++) {
-      full_command << " ";
-      full_command << args[i];
+    pid_t pid = fork();
+    if (pid == -1) {
+      return ERROR;
     }
-    return std::system(full_command.str().c_str());
+    if (pid == 0) {
+      std::string program_name = command.substr(command.find_last_of('/') + 1);
+      std::vector<char *> argv(args.size() + 2);
+      argv[0] = const_cast<char *>(program_name.c_str());
+      for (size_t i = 0; i < args.size(); i++) {
+        argv[i + 1] = const_cast<char *>(args[i].c_str());
+      }
+      argv[args.size() + 1] = nullptr;
+      execvp(command.c_str(), argv.data());
+      _exit(127);
+    }
+    int status;
+    waitpid(pid, &status, 0);
+    return WEXITSTATUS(status);
   }
 };
 
