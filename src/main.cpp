@@ -184,7 +184,7 @@ private:
       else if (args[0] == "~")
         std::filesystem::current_path(std::getenv("HOME"));
     } catch (const std::filesystem::filesystem_error &e) {
-      std::cout << "cd: " << args[0] << ":no such file or directory\n";
+      std::cout << "cd: " << args[0] << " :No such file or directory\n";
       return ERROR;
     }
     return SUCCESS;
