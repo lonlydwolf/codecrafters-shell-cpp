@@ -19,6 +19,7 @@ constexpr int SUCCESS = 0;
 constexpr int NOT_FOUND = 127;
 constexpr int ERROR = 1;
 constexpr int UNEXPECTED_EOF = 2;
+constexpr int INCOMPLETE_COMMAND = 3;
 struct ParseResult {
   std::string out;
   std::size_t end;
@@ -28,15 +29,25 @@ class wolfShell {
 
 public:
   void run() {
+    std::string full_input = "";
     while (true) {
-      std::cout << "$ ";
+      if (full_input.empty())
+        std::cout << "$ ";
+      else
+        std::cout << "> ";
       std::string input;
       if (!std::getline(std::cin, input)) {
         break;
       }
-      int status = run_command(input);
+      full_input += input;
+      int status = run_command(full_input);
       if (status == REPL_EXIT) {
         break;
+      } else if (status == INCOMPLETE_COMMAND) {
+        full_input.pop_back();
+        continue;
+      } else {
+        full_input = "";
       }
     }
   }
@@ -51,7 +62,7 @@ private:
     std::expected<std::vector<std::string>, int> tokens;
     tokens = tokenize(input);
     if (!tokens) {
-      return UNEXPECTED_EOF;
+      return tokens.error();
     }
 
     if (tokens->empty()) {
@@ -114,10 +125,17 @@ private:
       } else if (c == '"') {
         auto res = process_double_quoted(input, i + 1);
         if (!res) {
-          return std::unexpected(UNEXPECTED_EOF);
+          return std::unexpected(res.error());
         }
         token += (*res)->out;
         i = (*res)->end;
+      } else if (c == '\\') {
+        if (i + 1 >= input.size()) {
+          return std::unexpected(INCOMPLETE_COMMAND);
+        }
+        char c_next = input[i + 1];
+        token += c_next;
+        i += 2;
       } else if (c == ' ') {
         if (!token.empty()) {
           tokens.push_back(token);
@@ -146,6 +164,14 @@ private:
 
       if (c == '"') {
         return ParseResult{result, i + 1};
+      } else if (c == '\\') {
+        if (i + 1 >= input.size()) {
+          return std::unexpected(INCOMPLETE_COMMAND);
+        }
+        char c_next = input[i + 1];
+        result += c_next;
+        i += 2;
+
       }
       // else if(c == '$'){
       // }
@@ -212,7 +238,7 @@ private:
 
     bool overall_found = true;
 
-    for (std::string arg : args) {
+    for (const std::string &arg : args) {
       std::string path_command = find_in_path(arg);
       if (is_builtin(arg)) {
         std::cout << arg << " is a shell builtin\n";
