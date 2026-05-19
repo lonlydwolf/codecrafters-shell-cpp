@@ -6,6 +6,7 @@
 #include <expected>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -18,6 +19,10 @@ constexpr int SUCCESS = 0;
 constexpr int NOT_FOUND = 127;
 constexpr int ERROR = 1;
 constexpr int UNEXPECTED_EOF = 2;
+struct ParseResult {
+  std::string out;
+  std::size_t end;
+};
 
 class wolfShell {
 
@@ -106,6 +111,13 @@ private:
         }
 
         i++;
+      } else if (c == '"') {
+        auto res = process_double_quoted(input, i + 1);
+        if (!res) {
+          return std::unexpected(UNEXPECTED_EOF);
+        }
+        token += (*res)->out;
+        i = (*res)->end;
       } else if (c == ' ') {
         if (!token.empty()) {
           tokens.push_back(token);
@@ -122,6 +134,32 @@ private:
       tokens.push_back(token);
     }
     return tokens;
+  }
+
+  std::expected<std::optional<ParseResult>, int>
+  process_double_quoted(const std::string &input, size_t start_i) {
+    std::string result = "";
+    size_t i = start_i;
+
+    while (i < input.size()) {
+      char c = input[i];
+
+      if (c == '"') {
+        return ParseResult{result, i + 1};
+      }
+      // else if(c == '$'){
+      // }
+      // else if(c == '`'){
+      //
+      // }
+      else {
+        result += c;
+        i++;
+      }
+    }
+    std::cout << "unexpected EOF while looking for matching `\"'\nunexpected "
+                 "EOF while looking for matching `\"'\n";
+    return std::unexpected(UNEXPECTED_EOF);
   }
 
   bool is_builtin(std::string_view command) {
