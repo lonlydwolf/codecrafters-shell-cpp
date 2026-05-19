@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdlib>
+#include <expected>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
@@ -16,6 +17,7 @@ constexpr int REPL_EXIT = -1;
 constexpr int SUCCESS = 0;
 constexpr int NOT_FOUND = 127;
 constexpr int ERROR = 1;
+constexpr int UNEXPECTED_EOF = 2;
 
 class wolfShell {
 
@@ -41,15 +43,18 @@ private:
                 "builtins must be sorted");
 
   int run_command(const std::string &input) {
-    std::vector<std::string> tokens;
+    std::expected<std::vector<std::string>, int> tokens;
     tokens = tokenize(input);
+    if (!tokens) {
+      return UNEXPECTED_EOF;
+    }
 
-    if (tokens.empty()) {
+    if (tokens->empty()) {
       return SUCCESS;
     }
 
-    std::string command = tokens[0];
-    std::vector<std::string> args(tokens.begin() + 1, tokens.end());
+    std::string command = (*tokens)[0];
+    std::vector<std::string> args(tokens->begin() + 1, tokens->end());
 
     if (is_builtin(command)) {
       if (command == "exit") {
@@ -78,24 +83,44 @@ private:
     return NOT_FOUND;
   }
 
-  std::vector<std::string> tokenize(const std::string &input) {
+  std::expected<std::vector<std::string>, int>
+  tokenize(const std::string &input) {
     std::vector<std::string> tokens;
     std::string token = "";
+    size_t i = 0;
 
-    for (char c : input) {
-      if (c == ' ') {
+    while (i < input.size()) {
+      char c = input[i];
+
+      if (c == '\'') {
+        // Enter single-quote mode
+        i++; // Skip the opening '
+
+        while (i < input.size() && input[i] != '\'') {
+          token += input[i];
+          i++;
+        }
+        if (i >= input.size()) {
+          std::cout << "unexpected EOF while looking for matching `''\n";
+          return std::unexpected(UNEXPECTED_EOF);
+        }
+
+        i++;
+      } else if (c == ' ') {
         if (!token.empty()) {
           tokens.push_back(token);
+          token = "";
         }
-        token = "";
+        i++;
       } else {
         token += c;
+        i++;
       }
     }
+
     if (!token.empty()) {
       tokens.push_back(token);
     }
-
     return tokens;
   }
 
