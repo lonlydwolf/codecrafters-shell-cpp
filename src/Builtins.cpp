@@ -115,7 +115,7 @@ ShellStatus Builtins::builtin_type(const std::vector<std::string> &args) {
     if (Builtins::is_builtin(arg)) {
       std::cout << arg << " is a shell builtin\n";
     } else if (path_command) {
-      std::cout << arg << " is " << *path_command << "\n";
+      std::cout << arg << " is " << path_command->string() << "\n";
     } else {
       std::cout << arg << ": not found\n";
       overall_found = false;
