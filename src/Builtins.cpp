@@ -1,0 +1,134 @@
+#include "Builtins.hpp"
+#include "Environment.hpp"
+#include "Types.hpp"
+#include <cstddef>
+#include <cstdlib>
+#include <fcntl.h>
+#include <filesystem>
+#include <iostream>
+#include <string_view>
+#include <unistd.h>
+#include <vector>
+
+namespace wolf {
+
+const std::map<std::string_view, Builtins::BuiltinFunc> Builtins::registry = {
+
+    {"echo", Builtins::builtin_echo}, {"pwd", Builtins::builtin_pwd},
+    {"cd", Builtins::builtin_cd},     {"type", Builtins::builtin_type},
+    {"exit", Builtins::builtin_exit},
+};
+
+bool Builtins::is_builtin(std::string_view command) {
+  return registry.contains(command);
+}
+
+ShellStatus Builtins::execute(const std::string_view command,
+                              const std::vector<std::string> &args,
+                              const std::string &output_target) {
+  auto it = registry.find(command);
+  if (it != registry.end()) {
+    if (!output_target.empty()) {
+
+      int file_descriptor =
+          open(output_target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+
+      if (file_descriptor < 0)
+        return ShellStatus::Error;
+
+      int original_stdout = dup(1);
+      dup2(file_descriptor, 1);
+      ShellStatus status = it->second(args);
+      dup2(original_stdout, 1);
+      close(original_stdout);
+      close(file_descriptor);
+
+      return status;
+    }
+    return it->second(args);
+  }
+  return ShellStatus::NotFound;
+}
+
+ShellStatus Builtins::builtin_echo(const std::vector<std::string> &args) {
+  size_t start = 0;
+  bool suppress_newline = false;
+
+  if (!args.empty() && args[0] == "-n") {
+    suppress_newline = true;
+    start = 1;
+  }
+
+  for (size_t i = start; i < args.size(); i++) {
+    if (i > start)
+      std::cout << ' ';
+    std::cout << args[i];
+  }
+  if (!suppress_newline)
+    std::cout << '\n';
+  return ShellStatus::Success;
+}
+
+ShellStatus Builtins::builtin_pwd(const std::vector<std::string> &args) {
+  if (!args.empty()) {
+    std::cout << "pwd: too many arguments\n";
+    return ShellStatus::Error;
+  }
+  std::cout << std::filesystem::current_path().string() << "\n";
+  return ShellStatus::Success;
+}
+
+ShellStatus Builtins::builtin_cd(const std::vector<std::string> &args) {
+  if (args.size() > 1) {
+    std::cerr << "cd: too many arguments\n";
+    return ShellStatus::Error;
+  }
+
+  std::filesystem::path target;
+  if (args.empty() || args[0] == "~") {
+    const char *home = std::getenv("HOME");
+    if (!home) {
+      std::cerr << "cd: HOME not set\n";
+      return ShellStatus::Error;
+    }
+    target = home;
+  } else {
+    target = args[0];
+  }
+
+  std::error_code ec;
+  std::filesystem::current_path(target, ec);
+  if (ec) {
+    std::cerr << "cd: " << target.string() << ": " << ec.message() << "\n";
+    return ShellStatus::Error;
+  }
+
+  return ShellStatus::Success;
+}
+
+ShellStatus Builtins::builtin_type(const std::vector<std::string> &args) {
+
+  bool overall_found = true;
+
+  for (const std::string &arg : args) {
+    auto path_command = wolf::Environment::find_in_path(arg);
+    if (Builtins::is_builtin(arg)) {
+      std::cout << arg << " is a shell builtin\n";
+    } else if (path_command) {
+      std::cout << arg << " is " << *path_command << "\n";
+    } else {
+      std::cout << arg << ": not found\n";
+      overall_found = false;
+    }
+  }
+  if (overall_found)
+    return ShellStatus::Success;
+  else
+    return ShellStatus::Error;
+}
+
+ShellStatus Builtins::builtin_exit(const std::vector<std::string> &args) {
+  return ShellStatus::ReplExit;
+}
+
+} // namespace wolf
