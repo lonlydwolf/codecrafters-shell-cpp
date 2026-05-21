@@ -14,9 +14,18 @@ enum class ShellStatus : int {
   ReplExit = -1,
 };
 
+enum class RedirectFd { Stdout = 1, Stderr = 2 };
+enum class RedirectMode { Truncate, Append };
+
+struct Redirect {
+  RedirectFd fd;
+  RedirectMode mode;
+  std::string path;
+};
+
 struct CommandInvocation {
   std::string name;
   std::vector<std::string> arguments;
-  std::string output_target;
+  std::vector<Redirect> redirects;
 };
 } // namespace wolf

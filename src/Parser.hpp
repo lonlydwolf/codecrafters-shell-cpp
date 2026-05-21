@@ -2,6 +2,7 @@
 
 #include "Types.hpp"
 #include <expected>
+#include <optional>
 #include <string>
 
 namespace wolf {
@@ -15,6 +16,11 @@ private:
     std::string out;
     std::size_t end;
   };
+  struct RedirectOp {
+    RedirectFd fd;
+    RedirectMode mode;
+    size_t op_end;
+  };
 
   static std::expected<ParseResult, ShellStatus>
   process_single_quoted(const std::string &input, size_t start_i);
@@ -24,5 +30,7 @@ private:
   process_backslash(const std::string &input, size_t start_i);
   static std::expected<ParseResult, ShellStatus>
   process_output_redirect(const std::string &input, size_t start_i);
+  static std::optional<RedirectOp> detect_redirect(const std::string &input,
+                                                   size_t i, bool token_empty);
 };
 } // namespace wolf

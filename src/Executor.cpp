@@ -8,7 +8,7 @@ namespace wolf {
 
 int Executor::execute(const std::filesystem::path &command_path,
                       const std::vector<std::string> &args,
-                      const std::string &output_target) {
+                      const std::vector<Redirect> &redirects) {
   pid_t pid = fork();
   if (pid == -1) {
     return -1;
@@ -27,16 +27,17 @@ int Executor::execute(const std::filesystem::path &command_path,
     }
     argv.push_back(nullptr);
 
-    if (!output_target.empty()) {
+    for (const auto &redir : redirects) {
+      int target_fd = static_cast<int>(redir.fd);
+      int flags = O_WRONLY | O_CREAT |
+                  (redir.mode == RedirectMode::Append ? O_APPEND : O_TRUNC);
 
-      int file_descriptor =
-          open(output_target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-      if (file_descriptor < 0)
+      int fd = open(redir.path.c_str(), flags, 0644);
+      if (fd < 0)
         _exit(1);
 
-      dup2(file_descriptor, 1);
-
-      close(file_descriptor);
+      dup2(fd, target_fd);
+      close(fd);
     }
 
     execvp(command_path.c_str(), const_cast<char *const *>(argv.data()));

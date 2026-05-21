@@ -25,27 +25,40 @@ bool Builtins::is_builtin(std::string_view command) {
 
 ShellStatus Builtins::execute(const std::string_view command,
                               const std::vector<std::string> &args,
-                              const std::string &output_target) {
+                              const std::vector<Redirect> &redirects) {
   auto it = registry.find(command);
   if (it != registry.end()) {
-    if (!output_target.empty()) {
-
-      int file_descriptor =
-          open(output_target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-
-      if (file_descriptor < 0)
+    std::vector<int> saved_fds;
+    for (const auto &redir : redirects) {
+      int target_fd = static_cast<int>(redir.fd);
+      int saved = dup(target_fd);
+      if (saved < 0) {
+        for (int s : saved_fds)
+          close(s);
         return ShellStatus::Error;
+      }
+      saved_fds.push_back(saved);
 
-      int original_stdout = dup(1);
-      dup2(file_descriptor, 1);
-      ShellStatus status = it->second(args);
-      dup2(original_stdout, 1);
-      close(original_stdout);
-      close(file_descriptor);
-
-      return status;
+      int flags = O_WRONLY | O_CREAT |
+                  (redir.mode == RedirectMode::Append ? O_APPEND : O_TRUNC);
+      int fd = open(redir.path.c_str(), flags, 0644);
+      if (fd < 0) {
+        for (int s : saved_fds)
+          close(s);
+        return ShellStatus::Error;
+      }
+      dup2(fd, target_fd);
+      close(fd);
     }
-    return it->second(args);
+    ShellStatus status = it->second(args);
+
+    for (size_t j = 0; j < redirects.size(); ++j) {
+      int target_fd = static_cast<int>(redirects[j].fd);
+      dup2(saved_fds[j], target_fd);
+      close(saved_fds[j]);
+    }
+
+    return status;
   }
   return ShellStatus::NotFound;
 }

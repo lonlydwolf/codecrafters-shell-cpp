@@ -3,16 +3,10 @@
 #include "Executor.hpp"
 #include "Parser.hpp"
 #include "Types.hpp"
-#include <cassert>
-#include <cstddef>
-#include <cstdlib>
 #include <expected>
 #include <iostream>
 #include <optional>
 #include <string>
-#include <sys/wait.h>
-#include <unistd.h>
-#include <vector>
 
 class WolfShell {
 
@@ -49,7 +43,7 @@ void WolfShell::run() {
     if (status == wolf::ShellStatus::ReplExit) {
       break;
     } else if (status == wolf::ShellStatus::IncompleteCommand) {
-      full_input.pop_back();
+      full_input += '\n';
       continue;
     } else {
       full_input = "";
@@ -66,19 +60,20 @@ wolf::ShellStatus WolfShell::run_command(const std::string &input) {
   if (parsed->name.empty())
     return wolf::ShellStatus::Success;
 
-  const std::string &output_target = parsed->output_target;
+  const std::vector<wolf::Redirect> &redirects = parsed->redirects;
   const std::string &command = parsed->name;
   const std::vector<std::string> &args = parsed->arguments;
 
   if (wolf::Builtins::is_builtin(command)) {
-    auto status = wolf::Builtins::execute(command, args, output_target);
-    last_exit_code = static_cast<int>(status);
+    auto status = wolf::Builtins::execute(command, args, redirects);
+    if (status == wolf::ShellStatus::Success ||
+        status == wolf::ShellStatus::Error)
+      last_exit_code = static_cast<int>(status);
     return status;
   }
   auto path_command = wolf::Environment::find_in_path(command);
   if (path_command) {
-    last_exit_code =
-        wolf::Executor::execute(*path_command, args, output_target);
+    last_exit_code = wolf::Executor::execute(*path_command, args, redirects);
     return wolf::ShellStatus::Success;
   }
 

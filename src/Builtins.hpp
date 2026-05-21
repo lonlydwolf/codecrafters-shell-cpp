@@ -17,7 +17,7 @@ public:
   static bool is_builtin(std::string_view command);
   static ShellStatus execute(const std::string_view command,
                              const std::vector<std::string> &args,
-                             const std::string &output_target);
+                             const std::vector<Redirect> &redirects);
 
 private:
   static const std::map<std::string_view, BuiltinFunc> registry;

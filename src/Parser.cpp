@@ -1,12 +1,16 @@
 #include "Parser.hpp"
+#include "Types.hpp"
+#include <cstddef>
 #include <expected>
 #include <iostream>
+#include <optional>
+#include <vector>
 
 namespace wolf {
 
 std::expected<CommandInvocation, ShellStatus>
 Parser::tokenize(const std::string &input) {
-  std::string output_target = "";
+  std::vector<Redirect> redirects;
   std::vector<std::string> tokens;
   std::string token;
   size_t i = 0;
@@ -32,29 +36,22 @@ Parser::tokenize(const std::string &input) {
         return std::unexpected(res.error());
       token += res->out;
       i = res->end;
-    } else if (c == '>') {
-      if (!token.empty()) {
-        tokens.push_back(token);
-        token = "";
-      }
-      auto res = process_output_redirect(input, i + 1);
-      if (!res)
-        return std::unexpected(res.error());
-      output_target = res->out;
-      i = res->end;
-
-    } else if (c == '1') {
-      if (token.empty() && input[i + 1] == '>') {
-        auto res = process_output_redirect(input, i + 2);
+    } else if (c == '1' || c == '2' || c == '>') {
+      auto redir = detect_redirect(input, i, token.empty());
+      if (redir) {
+        if (!token.empty()) {
+          tokens.push_back(std::move(token));
+          token = "";
+        }
+        auto res = process_output_redirect(input, redir->op_end);
         if (!res)
           return std::unexpected(res.error());
-        output_target = res->out;
+        redirects.push_back(Redirect{redir->fd, redir->mode, res->out});
         i = res->end;
       } else {
         token += c;
         i++;
       }
-
     } else if (c == ' ') {
       if (!token.empty()) {
         tokens.push_back(token);
@@ -77,7 +74,7 @@ Parser::tokenize(const std::string &input) {
   std::string cmd_name = tokens[0];
   std::vector<std::string> cmd_args(tokens.begin() + 1, tokens.end());
   return CommandInvocation{std::move(cmd_name), std::move(cmd_args),
-                           std::move(output_target)};
+                           std::move(redirects)};
 }
 
 std::expected<Parser::ParseResult, ShellStatus>
@@ -173,6 +170,37 @@ Parser::process_output_redirect(const std::string &input, size_t start_i) {
     return Parser::ParseResult{result, i};
   }
   return std::unexpected(ShellStatus::IncompleteCommand);
+}
+
+std::optional<Parser::RedirectOp>
+Parser::detect_redirect(const std::string &input, size_t i, bool token_empty) {
+
+  if (input[i] == '2' && token_empty && i + 1 < input.size() &&
+      input[i + 1] == '>') {
+    if (i + 2 < input.size() && input[i + 2] == '>')
+      return Parser::RedirectOp{RedirectFd::Stderr, RedirectMode::Append,
+                                i + 3};
+    return Parser::RedirectOp{RedirectFd::Stderr, RedirectMode::Truncate,
+                              i + 2};
+  }
+
+  if (input[i] == '1' && token_empty && i + 1 < input.size() &&
+      input[i + 1] == '>') {
+    if (i + 2 < input.size() && input[i + 2] == '>')
+      return Parser::RedirectOp{RedirectFd::Stdout, RedirectMode::Append,
+                                i + 3};
+    return Parser::RedirectOp{RedirectFd::Stdout, RedirectMode::Truncate,
+                              i + 2};
+  }
+
+  if (input[i] == '>') {
+    if (i + 1 < input.size() && input[i + 1] == '>')
+      return Parser::RedirectOp{RedirectFd::Stdout, RedirectMode::Append,
+                                i + 2};
+    return Parser::RedirectOp{RedirectFd::Stdout, RedirectMode::Truncate,
+                              i + 1};
+  }
+  return std::nullopt;
 }
 
 } // namespace wolf
