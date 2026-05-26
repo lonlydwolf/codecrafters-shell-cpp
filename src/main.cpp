@@ -21,7 +21,7 @@ public:
 
 private:
   int last_exit_code = 0;
-  std::string history_path_;
+  // std::string history_path_;
   wolf::ShellStatus run_command(const std::string &input);
 };
 
@@ -68,13 +68,13 @@ WolfShell::WolfShell() {
       reinterpret_cast<decltype(rl_attempted_completion_function)>(
           wolf_completion);
 
-  const char *home = std::getenv("HOME");
-  WolfShell::history_path_ =
-      home ? std::string(home) + "/.wolf_history" : ".wolf_history";
+  // const char *home = std::getenv("HOME");
+  // WolfShell::history_path_ =
+  //     home ? std::string(home) + "/.wolf_history" : ".wolf_history";
 }
 
 void WolfShell::run() {
-  read_history(WolfShell::history_path_.c_str());
+  // read_history(WolfShell::history_path_.c_str());
   std::string full_input = "";
   while (true) {
     const char *prompt = full_input.empty() ? "$ " : "> ";
@@ -101,7 +101,7 @@ void WolfShell::run() {
       full_input = "";
     }
   }
-  write_history(WolfShell::history_path_.c_str());
+  // write_history(WolfShell::history_path_.c_str());
 }
 
 wolf::ShellStatus WolfShell::run_command(const std::string &input) {
