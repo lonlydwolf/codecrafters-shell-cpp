@@ -78,8 +78,6 @@ WolfShell::WolfShell() {
 }
 
 void WolfShell::run() {
-  std::cout << "DEBUG: Operating history from: " << history_path_ << "\n";
-
   read_history(WolfShell::history_path_.c_str());
   std::string full_input = "";
   while (true) {
