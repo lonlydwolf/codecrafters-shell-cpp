@@ -159,6 +159,33 @@ ShellStatus Builtins::builtin_exit(const std::vector<std::string> &args) {
 }
 
 ShellStatus Builtins::builtin_history(const std::vector<std::string> &args) {
+
+  if (!args.empty()) {
+    if (args[0] == "-r") {
+      if (args.size() < 2) {
+        std::cerr << "history: -r: option requires an argument\n";
+        return ShellStatus::Error;
+      }
+      if (read_history(args[1].c_str()) != 0) {
+        std::cerr << "history: " << args[1] << ": cannot read history file\n";
+        return ShellStatus::Error;
+      }
+      return ShellStatus::Success;
+    }
+
+    if (args[0] == "-w") {
+      if (args.size() < 2) {
+        std::cerr << "hsitory: -w: option requires an argument\n";
+        return ShellStatus::Error;
+      }
+      if (write_history(args[1].c_str()) != 0) {
+        std::cerr << "history: " << args[1] << ": cannot write history file\n";
+        return ShellStatus::Error;
+      }
+      return ShellStatus::Success;
+    }
+  }
+
   int total_entries = history_length;
   if (total_entries <= 0)
     return ShellStatus::Success;
@@ -166,6 +193,7 @@ ShellStatus Builtins::builtin_history(const std::vector<std::string> &args) {
   int count_to_print = total_entries;
 
   if (!args.empty()) {
+
     try {
       size_t processed_chars;
       int parsed_num = std::stoi(args[0], &processed_chars);
