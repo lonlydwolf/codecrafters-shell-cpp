@@ -47,7 +47,9 @@ static char *completion_generator(const char *text, int state) {
 }
 
 WolfShell::WolfShell() {
-  rl_completion_entry_function = (Function *)completion_generator;
+  rl_completion_entry_function =
+      reinterpret_cast<decltype(rl_completion_entry_function)>(
+          completion_generator);
   rl_attempted_completion_over = 1;
 }
 
