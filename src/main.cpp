@@ -53,6 +53,8 @@ static char **wolf_completion(const char *text, int start, int end) {
     if (std::string(text).find('/') != std::string::npos)
       return nullptr;
 
+    rl_attempted_completion_over = 1;
+
     using ReadlineCompFunc = char *(*)(const char *, int);
     return rl_completion_matches(
         text, reinterpret_cast<ReadlineCompFunc>(completion_generator));
@@ -65,7 +67,6 @@ WolfShell::WolfShell() {
   rl_attempted_completion_function =
       reinterpret_cast<decltype(rl_attempted_completion_function)>(
           wolf_completion);
-  rl_attempted_completion_over = 1;
 
   const char *home = std::getenv("HOME");
   WolfShell::history_path_ =
