@@ -10,13 +10,18 @@
 #include <unistd.h>
 #include <vector>
 
+extern "C" {
+#include <readline/history.h>
+#include <readline/readline.h>
+}
+
 namespace wolf {
 
 const std::map<std::string_view, Builtins::BuiltinFunc> Builtins::registry = {
 
     {"echo", Builtins::builtin_echo}, {"pwd", Builtins::builtin_pwd},
     {"cd", Builtins::builtin_cd},     {"type", Builtins::builtin_type},
-    {"exit", Builtins::builtin_exit},
+    {"exit", Builtins::builtin_exit}, {"history", Builtins::builtin_history},
 };
 
 std::vector<std::string_view> Builtins::builtin_names() {
@@ -151,6 +156,39 @@ ShellStatus Builtins::builtin_type(const std::vector<std::string> &args) {
 
 ShellStatus Builtins::builtin_exit(const std::vector<std::string> &args) {
   return ShellStatus::ReplExit;
+}
+
+ShellStatus Builtins::builtin_history(const std::vector<std::string> &args) {
+  int total_entries = history_length;
+  if (total_entries <= 0)
+    return ShellStatus::Success;
+
+  int count_to_print = total_entries;
+
+  if (!args.empty()) {
+    try {
+      size_t processed_chars;
+      int parsed_num = std::stoi(args[0], &processed_chars);
+
+      if (processed_chars != args[0].size() || parsed_num < 0) {
+        std::cerr << "history: " << args[0] << ": numeric argument required\n";
+        return ShellStatus::Error;
+      }
+      count_to_print = std::min(parsed_num, total_entries);
+    } catch (...) {
+      std::cerr << "history: " << args[0] << ": numeric argument required\n";
+      return ShellStatus::Error;
+    }
+  }
+
+  int start_index = total_entries - count_to_print;
+
+  for (int i = start_index; i < total_entries; i++) {
+    HIST_ENTRY *entry = history_get(i + history_base);
+    if (entry && entry->line)
+      std::cout << "  " << (i + history_base) << "  " << entry->line << "\n";
+  }
+  return ShellStatus::Success;
 }
 
 } // namespace wolf

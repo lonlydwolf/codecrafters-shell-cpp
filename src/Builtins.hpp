@@ -28,5 +28,6 @@ private:
   static ShellStatus builtin_cd(const std::vector<std::string> &args);
   static ShellStatus builtin_type(const std::vector<std::string> &args);
   static ShellStatus builtin_exit(const std::vector<std::string> &args);
+  static ShellStatus builtin_history(const std::vector<std::string> &args);
 };
 } // namespace wolf

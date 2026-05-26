@@ -11,6 +11,7 @@
 #include <string>
 
 static char *completion_generator(const char *text, int state);
+static char **wolf_completion(const char *text, int start, int end);
 
 class WolfShell {
 
@@ -20,6 +21,7 @@ public:
 
 private:
   int last_exit_code = 0;
+  std::string history_path_;
   wolf::ShellStatus run_command(const std::string &input);
 };
 
@@ -46,14 +48,32 @@ static char *completion_generator(const char *text, int state) {
   return nullptr;
 }
 
+static char **wolf_completion(const char *text, int start, int end) {
+  if (start == 0) {
+    if (std::string(text).find('/') != std::string::npos)
+      return nullptr;
+
+    using ReadlineCompFunc = char *(*)(const char *, int);
+    return rl_completion_matches(
+        text, reinterpret_cast<ReadlineCompFunc>(completion_generator));
+  }
+
+  return nullptr;
+}
+
 WolfShell::WolfShell() {
-  rl_completion_entry_function =
-      reinterpret_cast<decltype(rl_completion_entry_function)>(
-          completion_generator);
+  rl_attempted_completion_function =
+      reinterpret_cast<decltype(rl_attempted_completion_function)>(
+          wolf_completion);
   rl_attempted_completion_over = 1;
+
+  const char *home = std::getenv("HOME");
+  WolfShell::history_path_ =
+      home ? std::string(home) + "/.wolf_history" : ".wolf_history";
 }
 
 void WolfShell::run() {
+  read_history(WolfShell::history_path_.c_str());
   std::string full_input = "";
   while (true) {
     const char *prompt = full_input.empty() ? "$ " : "> ";
@@ -61,6 +81,9 @@ void WolfShell::run() {
 
     if (!raw)
       break;
+
+    if (*raw != '\0')
+      add_history(raw);
 
     std::string input(raw);
 
@@ -77,6 +100,7 @@ void WolfShell::run() {
       full_input = "";
     }
   }
+  write_history(WolfShell::history_path_.c_str());
 }
 
 wolf::ShellStatus WolfShell::run_command(const std::string &input) {
