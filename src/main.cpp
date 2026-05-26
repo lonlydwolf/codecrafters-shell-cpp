@@ -6,11 +6,16 @@
 #include <expected>
 #include <iostream>
 #include <optional>
+#include <readline/history.h>
+#include <readline/readline.h>
 #include <string>
+
+static char *completion_generator(const char *text, int state);
 
 class WolfShell {
 
 public:
+  WolfShell();
   void run();
 
 private:
@@ -27,17 +32,38 @@ int main() {
   shell.run();
 }
 
+static char *completion_generator(const char *text, int state) {
+  static std::vector<std::string> candidates;
+  static size_t index;
+
+  if (state == 0) {
+    candidates = wolf::Environment::find_completions(text);
+    index = 0;
+  }
+
+  if (index < candidates.size())
+    return strdup(candidates[index++].c_str());
+  return nullptr;
+}
+
+WolfShell::WolfShell() {
+  rl_completion_entry_function = (Function *)completion_generator;
+  rl_attempted_completion_over = 1;
+}
+
 void WolfShell::run() {
   std::string full_input = "";
   while (true) {
-    if (full_input.empty())
-      std::cout << "$ ";
-    else
-      std::cout << "> ";
-    std::string input;
-    if (!std::getline(std::cin, input)) {
+    const char *prompt = full_input.empty() ? "$ " : "> ";
+    char *raw = readline(prompt);
+
+    if (!raw)
       break;
-    }
+
+    std::string input(raw);
+
+    free(raw);
+
     full_input += input;
     wolf::ShellStatus status = run_command(full_input);
     if (status == wolf::ShellStatus::ReplExit) {

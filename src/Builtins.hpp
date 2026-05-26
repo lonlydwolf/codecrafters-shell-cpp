@@ -18,6 +18,7 @@ public:
   static ShellStatus execute(const std::string_view command,
                              const std::vector<std::string> &args,
                              const std::vector<Redirect> &redirects);
+  static std::vector<std::string_view> builtin_names();
 
 private:
   static const std::map<std::string_view, BuiltinFunc> registry;

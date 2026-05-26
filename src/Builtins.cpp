@@ -19,6 +19,15 @@ const std::map<std::string_view, Builtins::BuiltinFunc> Builtins::registry = {
     {"exit", Builtins::builtin_exit},
 };
 
+std::vector<std::string_view> Builtins::builtin_names() {
+  std::vector<std::string_view> names;
+  names.reserve(registry.size());
+  for (const auto &[name, _] : registry)
+    names.push_back(name);
+
+  return names;
+}
+
 bool Builtins::is_builtin(std::string_view command) {
   return registry.contains(command);
 }
