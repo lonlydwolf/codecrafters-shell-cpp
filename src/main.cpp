@@ -3,6 +3,7 @@
 #include "Executor.hpp"
 #include "Parser.hpp"
 #include "Types.hpp"
+#include <cstdlib>
 #include <expected>
 #include <iostream>
 #include <optional>
@@ -68,12 +69,17 @@ WolfShell::WolfShell() {
       reinterpret_cast<decltype(rl_attempted_completion_function)>(
           wolf_completion);
 
+  const char *history_file = std::getenv("HISTFILE");
   const char *home = std::getenv("HOME");
   WolfShell::history_path_ =
-      home ? std::string(home) + "/.wolf_history" : ".wolf_history";
+      history_file
+          ? std::string(history_file)
+          : (home ? std::string(home) + "/.wolf_history" : ".wolf_history");
 }
 
 void WolfShell::run() {
+  std::cout << "DEBUG: Operating history from: " << history_path_ << "\n";
+
   read_history(WolfShell::history_path_.c_str());
   std::string full_input = "";
   while (true) {
