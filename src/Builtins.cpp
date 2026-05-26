@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <fcntl.h>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include <unistd.h>
@@ -181,6 +182,25 @@ ShellStatus Builtins::builtin_history(const std::vector<std::string> &args) {
       if (write_history(args[1].c_str()) != 0) {
         std::cerr << "history: " << args[1] << ": cannot write history file\n";
         return ShellStatus::Error;
+      }
+      return ShellStatus::Success;
+    }
+
+    if (args[0] == "-a") {
+      if (args.size() < 2) {
+        std::cerr << "history: -a: option requires an argument\n";
+        return ShellStatus::Error;
+      }
+      std::ofstream history_file(args[1], std::ios::app);
+      if (!history_file.is_open()) {
+        std::cerr << "history: " << args[1]
+                  << ": cannot append to history file\n";
+        return ShellStatus::Error;
+      }
+      for (int i = 0; i < history_length; i++) {
+        HIST_ENTRY *entry = history_get(i + history_base);
+        if (entry && entry->line)
+          history_file << entry->line << "\n";
       }
       return ShellStatus::Success;
     }
