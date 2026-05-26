@@ -161,6 +161,12 @@ ShellStatus Builtins::builtin_exit(const std::vector<std::string> &args) {
 
 ShellStatus Builtins::builtin_history(const std::vector<std::string> &args) {
 
+  static int last_appended_index = 0;
+
+  if (last_appended_index > history_length) {
+    last_appended_index = 0;
+  }
+
   if (!args.empty()) {
     if (args[0] == "-r") {
       if (args.size() < 2) {
@@ -197,11 +203,12 @@ ShellStatus Builtins::builtin_history(const std::vector<std::string> &args) {
                   << ": cannot append to history file\n";
         return ShellStatus::Error;
       }
-      for (int i = 0; i < history_length; i++) {
+      for (int i = last_appended_index; i < history_length; i++) {
         HIST_ENTRY *entry = history_get(i + history_base);
         if (entry && entry->line)
           history_file << entry->line << "\n";
       }
+      last_appended_index = history_length;
       return ShellStatus::Success;
     }
   }
